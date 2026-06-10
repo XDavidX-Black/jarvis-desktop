@@ -28,20 +28,23 @@ function startPython() {
   let pythonCmd;
 
   if (isPackaged) {
-    const resourcePath = process.resourcesPath;
-    pythonCmd = path.join(resourcePath, 'python-backend', 'python', 'python.exe');
+    pythonCmd = 'python';
   } else {
     pythonCmd = 'python';
   }
 
-  pythonProcess = spawn(pythonCmd, [pyPath], {
-    cwd: pyDir,
-    env: { ...process.env, PYTHONUNBUFFERED: '1' },
-    stdio: ['pipe', 'pipe', 'pipe']
-  });
-  pythonProcess.stdout.on('data', d => console.log(`[python] ${d}`));
-  pythonProcess.stderr.on('data', d => console.error(`[python] ${d}`));
-  pythonProcess.on('exit', () => console.log('Python exited'));
+  try {
+    pythonProcess = spawn(pythonCmd, [pyPath], {
+      cwd: pyDir,
+      env: { ...process.env, PYTHONUNBUFFERED: '1' },
+      stdio: ['pipe', 'pipe', 'pipe']
+    });
+    pythonProcess.stdout.on('data', d => console.log(`[python] ${d}`));
+    pythonProcess.stderr.on('data', d => console.error(`[python] ${d}`));
+    pythonProcess.on('exit', () => console.log('Python exited'));
+  } catch(e) {
+    console.log('Python no disponible (opcional):', e.message);
+  }
 }
 
 function createWindow() {
@@ -66,7 +69,7 @@ function createWindow() {
 app.whenReady().then(() => {
   startServer();
   startPython();
-  setTimeout(createWindow, 1500);
+  createWindow();
 });
 
 app.on('window-all-closed', () => {
