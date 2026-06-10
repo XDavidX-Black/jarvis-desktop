@@ -16,7 +16,7 @@ app.post("/chat", async (req, res) => {
   if (!apiKey) return res.status(500).json({ error: "API key no configurada" });
   try {
     const body = {
-      model: "openrouter/auto",
+      model: req.body.model || "openrouter/auto",
       messages: [
         { role: "system", content: req.body.system || "" },
         ...req.body.messages

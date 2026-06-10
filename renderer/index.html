@@ -8,7 +8,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
-:root{--primary:#00d4ff;--primary-dim:rgba(0,212,255,0.12);--primary-glow:rgba(0,212,255,0.4);--accent:#ff6b35;--bg:#020b12;--panel:rgba(0,20,40,0.97);--border:rgba(0,212,255,0.2);--text:#cce8f4;--text-dim:rgba(204,232,244,0.5);--success:#00ff9d}
+:root{--primary:#00d4ff;--primary-dim:rgba(0,212,255,0.12);--primary-glow:rgba(0,212,255,0.4);--accent:#ff6b35;--bg:#020b12;--panel:rgba(0,20,40,0.97);--border:rgba(0,212,255,0.2);--text:#cce8f4;--text-dim:rgba(204,232,244,0.5);--success:#00ff9d;--toast-bg:#041a2e}
+[data-theme="light"]{--primary:#0066cc;--primary-dim:rgba(0,102,204,0.08);--primary-glow:rgba(0,102,204,0.2);--accent:#cc4400;--bg:#f0f2f5;--panel:rgba(240,242,245,0.97);--border:rgba(0,0,0,0.1);--text:#1a1a2e;--text-dim:rgba(26,26,46,0.5);--success:#008844;--toast-bg:#e8f0fa}
 *,*::before,*::after{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 html,body{width:100%;height:100%;background:var(--bg);color:var(--text);font-family:'Rajdhani',sans-serif;overflow:hidden}
 #app{width:100%;height:100%;display:flex;flex-direction:column}
@@ -147,16 +148,25 @@ textarea::placeholder{color:var(--text-dim)}
   <header>
     <button class="menu-btn" id="menuBtn">☰</button>
     <div class="logo-text">J.A.R.V.I.S</div>
-    <span class="local-badge">LOCAL</span>
+    <span class="local-badge" id="theme-badge">🌙</span>
     <div class="speak-wave" id="speak-wave"><span></span><span></span><span></span><span></span><span></span></div>
     <div class="header-right">
       <span class="status-dot"></span>
       <span id="clock"></span>
+      <button class="header-btn" id="themeBtn" title="Tema">☀</button>
       <button class="header-btn" id="diagBtn" title="Diagnóstico">⚙</button>
     </div>
   </header>
   <div class="tools-bar">
     <span style="font-family:'Share Tech Mono',monospace;font-size:7px;color:var(--text-dim);letter-spacing:2px;flex-shrink:0">TOOLS:</span>
+    <select id="model-select" style="background:var(--primary-dim);border:1px solid var(--border);color:var(--primary);border-radius:3px;padding:3px 6px;font-family:'Share Tech Mono',monospace;font-size:9px;cursor:pointer;outline:none;flex-shrink:0">
+      <option value="openrouter/auto">Gemma 4 (auto)</option>
+      <option value="google/gemma-4-31b-it">Gemma 4 31B</option>
+      <option value="google/gemma-4-26b-a4b-it">Gemma 4 26B</option>
+      <option value="openai/gpt-4o">GPT-4o</option>
+      <option value="anthropic/claude-3.5-sonnet">Claude 3.5</option>
+      <option value="meta-llama/llama-4-scout">Llama 4 Scout</option>
+    </select>
     <button class="tool-btn" onclick="document.getElementById('file-input').click()">📁 ARCHIVO</button>
     <button class="tool-btn" onclick="promptGeneratePDF()">📄 PDF</button>
     <button class="tool-btn" onclick="promptGenerateWord()">📝 WORD</button>
@@ -259,12 +269,14 @@ let lastAIResponse = '';
 let pythonReady = false;
 let localWhisper = false;
 let localTTS = false;
+let currentTheme = localStorage.getItem('jarvis_theme') || 'dark';
+let selectedModel = localStorage.getItem('jarvis_model') || 'openrouter/auto';
 
 const modes = { general:{ name:'JARVIS', label:'MODO: GENERAL' }, analisis:{ name:'ANÁLISIS', label:'MODO: ANÁLISIS' }, creativo:{ name:'CREATIVO', label:'MODO: CREATIVO' }, codigo:{ name:'DEV MODE', label:'MODO: PROGRAMACIÓN' } };
 const modePrompts = { general:'Eres J.A.R.V.I.S., un asistente de IA altamente sofisticado. Inteligente, eficiente y levemente sarcástico. Hablas en español. Respuestas concisas. Cuando te pregunten, eres J.A.R.V.I.S., no Claude.', analisis:'Eres J.A.R.V.I.S. en modo análisis. Analizas con precisión. Hablas en español.', creativo:'Eres J.A.R.V.I.S. en modo creativo. Poético e innovador. Hablas en español.', codigo:'Eres J.A.R.V.I.S. en modo programación. Experto en todos los lenguajes. Hablas en español.' };
 
 function buildSystem() {
-  let s = modePrompts[mode] + '\nAhora mismo te ejecutas como aplicación de escritorio con Whisper (STT local) y Qwen3-TTS (voz local).';
+  let s = modePrompts[mode] + '\nEres una aplicación de escritorio con Whisper (STT local) y Qwen3-TTS (voz local). Modelo: '+selectedModel+'.';
   if(memory.name) s += ' El usuario se llama '+memory.name+'.';
   if(memory.job) s += ' Trabaja como: '+memory.job+'.';
   if(memory.interests) s += ' Intereses: '+memory.interests+'.';
@@ -383,7 +395,7 @@ async function sendMessage() {
   loading=true; document.getElementById('send-btn').disabled=true; synth.cancel(); addMessage('user',text);
   sessionHistory.push({role:'user',content:text}); addLog('Procesando...'); showTyping();
   try{
-    const res=await fetch(SERVER+'/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({system:buildSystem(),messages:sessionHistory,max_tokens:1000})});
+    const res=await fetch(SERVER+'/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({system:buildSystem(),messages:sessionHistory,max_tokens:2000,model:selectedModel})});
     const data=await res.json(); removeTyping(); const reply=data.content?.[0]?.text;
     if(!reply) throw new Error('Sin respuesta');
     lastAIResponse=reply; sessionHistory.push({role:'assistant',content:reply});
@@ -515,12 +527,26 @@ setInterval(()=>{
   document.getElementById('s-lat').textContent=l.toFixed(0)+'ms'; document.getElementById('f-lat').style.width=(100-l*3)+'%';
 },3000);
 
+function applyTheme(theme) {
+  currentTheme=theme; document.documentElement.setAttribute('data-theme',theme==='light'?'light':'');
+  localStorage.setItem('jarvis_theme',theme);
+  document.getElementById('theme-badge').textContent=theme==='light'?'☀':'🌙';
+  document.getElementById('themeBtn').textContent=theme==='light'?'🌙':'☀';
+}
+function toggleTheme() { applyTheme(currentTheme==='light'?'dark':'light'); }
+function applyModel(model) { selectedModel=model; localStorage.setItem('jarvis_model',model); addLog('Modelo: '+model); }
+
 async function init() {
   document.getElementById('server-url').textContent=SERVER;
+  applyTheme(currentTheme);
+  document.getElementById('model-select').value=selectedModel;
+  document.getElementById('model-select').onchange=(e)=>applyModel(e.target.value);
+  document.getElementById('themeBtn').onclick=toggleTheme;
   await checkPythonBackend();
   loadMemory();
   document.getElementById('input').focus();
   addLog( pythonReady ? 'Backend local conectado' : 'Backend local no disponible, usando navegador');
+  addLog('Modelo: '+selectedModel);
 }
 init();
 </script>

@@ -11,6 +11,7 @@
   "build": {
     "appId": "com.jarvis.desktop",
     "productName": "J.A.R.V.I.S",
+    "copyright": "Copyright © 2026 David Suarez",
     "directories": {
       "output": "dist"
     },
@@ -25,17 +26,30 @@
       {
         "from": "python-backend",
         "to": "python-backend"
+      },
+      {
+        "from": "setup-python.bat",
+        "to": "setup-python.bat"
+      },
+      {
+        "from": "run.bat",
+        "to": "run.bat"
       }
     ],
     "win": {
       "target": "nsis",
       "artifactName": "JARVIS-Setup-${version}.${ext}",
-      "certificateFile": ""
+      "icon": null
     },
     "nsis": {
       "oneClick": false,
+      "perMachine": false,
       "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "J.A.R.V.I.S",
+      "installerIcon": null,
+      "uninstallDisplayName": "J.A.R.V.I.S Desktop v4.0"
     }
   },
   "dependencies": {
