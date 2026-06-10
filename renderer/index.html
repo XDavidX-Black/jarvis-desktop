@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>J.A.R.V.I.S — Desktop</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@300;400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--primary:#00d4ff;--primary-dim:rgba(0,212,255,0.12);--primary-glow:rgba(0,212,255,0.4);--accent:#ff6b35;--bg:#020b12;--panel:rgba(0,20,40,0.97);--border:rgba(0,212,255,0.2);--text:#cce8f4;--text-dim:rgba(204,232,244,0.5);--success:#00ff9d}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+html,body{width:100%;height:100%;background:var(--bg);color:var(--text);font-family:'Rajdhani',sans-serif;overflow:hidden}
+#app{width:100%;height:100%;display:flex;flex-direction:column}
+
+/* TITLEBAR */
+.titlebar{flex-shrink:0;display:flex;align-items:center;height:36px;background:rgba(0,8,16,0.98);border-bottom:1px solid var(--border);-webkit-app-region:drag;padding:0 8px}
+.titlebar .logo{font-size:11px;font-weight:700;letter-spacing:3px;color:var(--primary);flex:1;font-family:'Share Tech Mono',monospace}
+.titlebar .win-btns{display:flex;gap:6px;-webkit-app-region:no-drag}
+.titlebar .win-btns button{width:28px;height:22px;background:transparent;border:none;color:var(--text-dim);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:12px;border-radius:3px;font-family:'Share Tech Mono',monospace}
+.titlebar .win-btns button:hover{background:rgba(255,255,255,0.06);color:var(--text)}
+.titlebar .win-btns .close:hover{background:rgba(255,60,60,0.3);color:#ff4444}
+
+header{flex-shrink:0;display:flex;align-items:center;padding:8px 12px;border-bottom:1px solid var(--border);background:var(--panel);gap:8px}
+.menu-btn{width:30px;height:30px;flex-shrink:0;background:none;border:1px solid var(--border);border-radius:4px;color:var(--primary);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:16px}
+.logo-text{font-size:14px;font-weight:700;letter-spacing:3px;color:var(--primary);text-shadow:0 0 8px var(--primary-glow);flex:1}
+.status-dot{width:4px;height:4px;border-radius:50%;background:var(--success);box-shadow:0 0 5px var(--success);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
+.header-right{display:flex;align-items:center;gap:6px}
+.header-btn{width:30px;height:30px;flex-shrink:0;background:var(--primary-dim);border:1px solid var(--border);border-radius:4px;color:var(--primary);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:12px;font-family:'Share Tech Mono',monospace}
+#clock{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text-dim)}
+.local-badge{font-size:8px;padding:2px 8px;border:1px solid var(--success);color:var(--success);border-radius:3px;font-family:'Share Tech Mono',monospace;letter-spacing:1px}
+
+.tools-bar{flex-shrink:0;display:flex;align-items:center;gap:4px;padding:5px 10px;border-bottom:1px solid var(--border);background:rgba(0,10,20,0.7);overflow-x:auto}
+.tools-bar::-webkit-scrollbar{height:2px}
+.tools-bar::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.tool-btn{display:flex;align-items:center;gap:3px;padding:4px 8px;border:1px solid var(--border);background:var(--primary-dim);color:var(--primary);border-radius:3px;cursor:pointer;font-family:'Share Tech Mono',monospace;font-size:8px;letter-spacing:1px;white-space:nowrap;flex-shrink:0}
+#file-input{display:none}
+
+.chat-area{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.messages{flex:1;min-height:0;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.messages::-webkit-scrollbar{width:3px}
+.messages::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.welcome{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;text-align:center}
+.welcome h2{font-size:20px;font-weight:700;letter-spacing:5px;color:var(--primary);text-shadow:0 0 15px var(--primary-glow)}
+.welcome p{color:var(--text-dim);font-size:11px;letter-spacing:1px;max-width:300px;line-height:1.5}
+.suggestions{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin-top:5px}
+.sug-btn{padding:5px 10px;border:1px solid var(--border);background:var(--primary-dim);color:var(--primary);border-radius:3px;cursor:pointer;font-size:10px;font-family:'Rajdhani',sans-serif;letter-spacing:1px;font-weight:500}
+.msg{display:flex;gap:8px;align-items:flex-start;animation:fadeUp .3s ease;max-width:100%}
+.msg.user{flex-direction:row-reverse;align-self:flex-end}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.avatar{width:26px;height:26px;border-radius:3px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:8px;font-weight:700;font-family:'Share Tech Mono',monospace}
+.avatar.ai{background:var(--primary-dim);border:1px solid rgba(0,212,255,0.3);color:var(--primary)}
+.avatar.user{background:rgba(255,107,53,0.15);border:1px solid rgba(255,107,53,0.3);color:var(--accent)}
+.msg-inner{display:flex;flex-direction:column;max-width:75vw}
+.msg.user .msg-inner{align-items:flex-end}
+.msg-label{font-size:7px;letter-spacing:2px;color:var(--text-dim);font-family:'Share Tech Mono',monospace;margin-bottom:2px}
+.bubble{padding:8px 10px;border-radius:5px;font-size:13px;line-height:1.5;word-break:break-word}
+.bubble.ai{background:rgba(0,20,40,0.85);border:1px solid var(--border);border-top-left-radius:1px}
+.bubble.user{background:rgba(255,107,53,0.08);border:1px solid rgba(255,107,53,0.2);border-top-right-radius:1px}
+.typing{display:flex;align-items:center;gap:4px;padding:2px 0}
+.typing span{width:4px;height:4px;border-radius:50%;background:var(--primary);animation:blink 1.2s infinite}
+.typing span:nth-child(2){animation-delay:.2s}.typing span:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,80%,100%{opacity:.2;transform:scale(.8)}40%{opacity:1;transform:scale(1)}}
+.msg-img{max-width:240px;border-radius:5px;border:1px solid var(--border);margin-top:4px;cursor:pointer;max-height:180px}
+
+.input-area{flex-shrink:0;padding:6px 8px 10px;border-top:1px solid var(--border);background:var(--panel)}
+.input-row{display:flex;gap:6px;align-items:flex-end}
+.input-wrap{flex:1;position:relative}
+textarea{width:100%;background:rgba(0,20,40,0.8);border:1px solid var(--border);border-radius:5px;color:var(--text);font-family:'Rajdhani',sans-serif;font-size:14px;padding:8px 10px;resize:none;outline:none;min-height:36px;max-height:90px;line-height:1.3}
+textarea::placeholder{color:var(--text-dim)}
+.mic-btn{width:38px;height:38px;flex-shrink:0;background:rgba(255,107,53,0.1);border:1px solid rgba(255,107,53,0.3);border-radius:5px;cursor:pointer;color:var(--accent);display:flex;align-items:center;justify-content:center}
+.mic-btn.listening{background:rgba(255,107,53,0.25);border-color:var(--accent);box-shadow:0 0 12px rgba(255,107,53,0.4)}
+.send-btn{width:38px;height:38px;flex-shrink:0;background:var(--primary-dim);border:1px solid rgba(0,212,255,0.3);border-radius:5px;cursor:pointer;color:var(--primary);display:flex;align-items:center;justify-content:center}
+.send-btn:disabled{opacity:.4;cursor:not-allowed}
+.input-footer{display:flex;justify-content:space-between;margin-top:4px;font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--text-dim)}
+
+.sidebar-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:50;display:none}
+.sidebar-overlay.open{display:block}
+.sidebar{position:fixed;left:0;top:0;bottom:0;width:220px;background:#030e1a;border-right:1px solid var(--border);z-index:60;display:flex;flex-direction:column;padding:14px 0;transform:translateX(-100%);transition:transform .3s ease;overflow-y:auto}
+.sidebar.open{transform:translateX(0)}
+.sidebar::-webkit-scrollbar{width:2px}
+.sidebar::-webkit-scrollbar-thumb{background:var(--border)}
+.sidebar-header{display:flex;justify-content:space-between;align-items:center;padding:0 14px 10px;border-bottom:1px solid var(--border)}
+.sidebar-header span{font-size:11px;letter-spacing:3px;color:var(--primary);font-family:'Share Tech Mono',monospace}
+.sidebar-close{background:none;border:none;color:var(--text-dim);font-size:18px;cursor:pointer}
+.sidebar-label{font-size:8px;letter-spacing:3px;color:var(--text-dim);font-family:'Share Tech Mono',monospace;padding:10px 14px 5px}
+.sys-btn{display:flex;align-items:center;gap:8px;padding:7px 14px;cursor:pointer;font-size:12px;font-weight:500;letter-spacing:1px;color:var(--text-dim);border:1px solid transparent;margin:1px 6px;border-radius:3px;transition:all .2s}
+.sys-btn:hover,.sys-btn.active{background:var(--primary-dim);border-color:var(--border);color:var(--primary)}
+.sys-indicator{width:4px;height:4px;border-radius:50%;margin-left:auto;background:var(--success);box-shadow:0 0 5px var(--success)}
+.sb-divider{height:1px;background:var(--border);margin:8px 14px}
+.memory-item{font-size:10px;color:var(--text-dim);padding:2px 14px;line-height:1.5}
+.memory-item span{color:var(--text)}
+.memory-clear{font-size:9px;color:rgba(255,107,53,0.6);cursor:pointer;padding:5px 14px;font-family:'Share Tech Mono',monospace}
+.memory-clear:hover{color:var(--accent)}
+.nueva-btn{display:flex;align-items:center;gap:8px;padding:7px 14px;cursor:pointer;font-size:11px;color:rgba(255,107,53,0.7);border:1px solid transparent;margin:1px 6px;border-radius:3px}
+.nueva-btn:hover{background:rgba(255,107,53,0.08);border-color:rgba(255,107,53,0.2);color:var(--accent)}
+
+.diag-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:50;display:none}
+.diag-overlay.open{display:block}
+.diag-panel{position:fixed;right:0;top:0;bottom:0;width:200px;background:#030e1a;border-left:1px solid var(--border);z-index:60;display:flex;flex-direction:column;padding:14px;transform:translateX(100%);transition:transform .3s ease;overflow-y:auto}
+.diag-panel.open{transform:translateX(0)}
+.diag-header{display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;border-bottom:1px solid var(--border)}
+.diag-header span{font-size:10px;letter-spacing:3px;color:var(--primary);font-family:'Share Tech Mono',monospace}
+.diag-close{background:none;border:none;color:var(--text-dim);font-size:18px;cursor:pointer}
+.panel-title{font-size:8px;letter-spacing:3px;color:var(--text-dim);font-family:'Share Tech Mono',monospace;padding:8px 0 5px;border-bottom:1px solid var(--border)}
+.stat-row{display:flex;flex-direction:column;gap:2px;padding:6px 0}
+.stat-label{font-size:9px;color:var(--text-dim);font-family:'Share Tech Mono',monospace}
+.stat-value{font-size:13px;font-weight:600;color:var(--primary);font-family:'Share Tech Mono',monospace}
+.stat-bar{height:2px;background:rgba(255,255,255,0.05);border-radius:2px;overflow:hidden}
+.stat-fill{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--primary),rgba(0,212,255,0.4));transition:width 1s ease}
+.mini-log{font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--text-dim);display:flex;flex-direction:column;gap:3px;flex:1;overflow:hidden;padding:4px 0}
+.log-line{display:flex;gap:4px;animation:fadeUp .3s ease}
+.log-dot{color:var(--primary);flex-shrink:0}
+
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.8);z-index:100;display:none;align-items:center;justify-content:center;padding:20px}
+.modal-overlay.open{display:flex}
+.modal{background:#041220;border:1px solid var(--border);border-radius:8px;padding:24px 20px;width:100%;max-width:320px;box-shadow:0 0 25px rgba(0,212,255,0.08);max-height:85vh;overflow-y:auto}
+.modal h3{font-size:16px;font-weight:700;letter-spacing:3px;color:var(--primary);margin-bottom:3px}
+.modal p{font-size:11px;color:var(--text-dim);margin-bottom:16px;line-height:1.4}
+.modal label{font-size:9px;letter-spacing:2px;color:var(--text-dim);font-family:'Share Tech Mono',monospace;display:block;margin-bottom:4px}
+.modal input{width:100%;background:rgba(0,20,40,0.8);border:1px solid var(--border);border-radius:4px;color:var(--text);font-family:'Rajdhani',sans-serif;font-size:13px;padding:8px 10px;outline:none;margin-bottom:12px}
+.modal input:focus{border-color:rgba(0,212,255,0.4)}
+.modal-btn{width:100%;padding:10px;background:var(--primary-dim);border:1px solid rgba(0,212,255,0.3);border-radius:5px;color:var(--primary);font-family:'Rajdhani',sans-serif;font-size:13px;font-weight:600;letter-spacing:2px;cursor:pointer}
+
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#041a2e;border:1px solid var(--primary);border-radius:4px;padding:6px 16px;font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--primary);z-index:300;display:none;animation:toastIn .3s ease;white-space:nowrap}
+.toast.show{display:block}
+@keyframes toastIn{from{opacity:0;bottom:6px}to{opacity:1;bottom:20px}}
+
+.speak-wave{display:none;align-items:center;gap:2px;height:14px}
+.speak-wave.active{display:flex}
+.speak-wave span{width:2px;border-radius:2px;background:var(--accent);animation:wave 1s infinite}
+.speak-wave span:nth-child(1){height:4px}.speak-wave span:nth-child(2){height:8px;animation-delay:.1s}.speak-wave span:nth-child(3){height:12px;animation-delay:.2s}.speak-wave span:nth-child(4){height:8px;animation-delay:.3s}.speak-wave span:nth-child(5){height:4px;animation-delay:.4s}
+@keyframes wave{0%,100%{transform:scaleY(.5)}50%{transform:scaleY(1)}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="titlebar">
+    <div class="logo">J.A.R.V.I.S  v4.0</div>
+    <div class="win-btns">
+      <button onclick="window.jarvis.minimize()">─</button>
+      <button onclick="window.jarvis.maximize()">□</button>
+      <button class="close" onclick="window.jarvis.close()">✕</button>
+    </div>
+  </div>
+  <header>
+    <button class="menu-btn" id="menuBtn">☰</button>
+    <div class="logo-text">J.A.R.V.I.S</div>
+    <span class="local-badge">LOCAL</span>
+    <div class="speak-wave" id="speak-wave"><span></span><span></span><span></span><span></span><span></span></div>
+    <div class="header-right">
+      <span class="status-dot"></span>
+      <span id="clock"></span>
+      <button class="header-btn" id="diagBtn" title="Diagnóstico">⚙</button>
+    </div>
+  </header>
+  <div class="tools-bar">
+    <span style="font-family:'Share Tech Mono',monospace;font-size:7px;color:var(--text-dim);letter-spacing:2px;flex-shrink:0">TOOLS:</span>
+    <button class="tool-btn" onclick="document.getElementById('file-input').click()">📁 ARCHIVO</button>
+    <button class="tool-btn" onclick="promptGeneratePDF()">📄 PDF</button>
+    <button class="tool-btn" onclick="promptGenerateWord()">📝 WORD</button>
+    <button class="tool-btn" onclick="promptGenerateExcel()">📊 EXCEL</button>
+    <button class="tool-btn" onclick="promptGenerateImage()">🎨 IMAGEN</button>
+    <button class="tool-btn" onclick="detectIP()">🌐 IP</button>
+  </div>
+  <input type="file" id="file-input" accept=".pdf,.txt,.csv,.xlsx,.xls,.jpg,.jpeg,.png,.gif,.webp" onchange="handleFileUpload(event)"/>
+  <div class="chat-area">
+    <div class="messages" id="messages">
+      <div class="welcome" id="welcome">
+        <div style="width:50px;height:50px;border:2px solid rgba(0,212,255,0.3);border-radius:50%;display:flex;align-items:center;justify-content:center;margin-bottom:2px">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#00d4ff" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6" opacity=".6"/><circle cx="12" cy="12" r="2" opacity=".9"/></svg>
+        </div>
+        <h2 id="welcome-title">J.A.R.V.I.S</h2>
+        <p id="welcome-msg">Cargando sistemas locales...</p>
+        <div class="suggestions">
+          <button class="sug-btn" onclick="send('¿Cuál es la diferencia entre IA y Machine Learning?')">IA vs ML</button>
+          <button class="sug-btn" onclick="send('Ayúdame a organizar mi día')">Organizar día</button>
+          <button class="sug-btn" onclick="send('Dame 5 ideas de negocios con IA')">Ideas con IA</button>
+          <button class="sug-btn" onclick="promptGenerateImage()">🎨 Generar imagen</button>
+        </div>
+      </div>
+    </div>
+    <div class="input-area">
+      <div class="input-row">
+        <button class="mic-btn" id="mic-btn" onclick="startListening()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+        </button>
+        <div class="input-wrap"><textarea id="input" placeholder="Escribe o usa el micrófono (Whisper local)..." rows="1" onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea></div>
+        <button class="send-btn" id="send-btn" onclick="sendMessage()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        </button>
+      </div>
+      <div class="input-footer"><span id="mode-label">MODO: GENERAL</span><span id="mic-status">🎤 Whisper local</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+<div class="sidebar" id="sidebar">
+  <div class="sidebar-header"><span>MÓDULOS</span><button class="sidebar-close" id="sidebarClose">✕</button></div>
+  <div class="sys-btn active" onclick="setMode('general',this)">Asistente General <div class="sys-indicator"></div></div>
+  <div class="sys-btn" onclick="setMode('analisis',this)">Análisis</div>
+  <div class="sys-btn" onclick="setMode('creativo',this)">Creativo</div>
+  <div class="sys-btn" onclick="setMode('codigo',this)">Programación</div>
+  <div class="sb-divider"></div>
+  <div class="sidebar-label">HARDWARE LOCAL</div>
+  <div class="memory-item">Whisper: <span id="hw-whisper">cargando...</span></div>
+  <div class="memory-item">TTS Local: <span id="hw-tts">cargando...</span></div>
+  <div class="memory-item">Motor IA: <span id="hw-ai">OpenRouter (Gemma 4)</span></div>
+  <div class="sb-divider"></div>
+  <div class="sidebar-label">MEMORIA</div>
+  <div class="memory-item">Usuario: <span id="mem-name">—</span></div>
+  <div class="memory-item">Sesiones: <span id="mem-sessions">0</span></div>
+  <div class="memory-item">Datos: <span id="mem-facts">0</span></div>
+  <div class="memory-clear" onclick="clearMemory()">[ borrar memoria ]</div>
+  <div class="sb-divider"></div>
+  <div class="nueva-btn" onclick="clearChat()">🔄 Nueva Sesión</div>
+</div>
+
+<div class="diag-overlay" id="diagOverlay"></div>
+<div class="diag-panel" id="diagPanel">
+  <div class="diag-header"><span>DIAGNÓSTICO</span><button class="diag-close" id="diagClose">✕</button></div>
+  <div class="stat-row"><div class="stat-label">NEURAL CORE</div><div class="stat-value" id="s-neural">98%</div><div class="stat-bar"><div class="stat-fill" id="f-neural" style="width:98%"></div></div></div>
+  <div class="stat-row"><div class="stat-label">MEMORIA</div><div class="stat-value" id="s-mem">64%</div><div class="stat-bar"><div class="stat-fill" id="f-mem" style="width:64%;background:linear-gradient(90deg,#00ff9d,rgba(0,255,157,0.4))"></div></div></div>
+  <div class="stat-row"><div class="stat-label">LATENCIA</div><div class="stat-value" id="s-lat">12ms</div><div class="stat-bar"><div class="stat-fill" id="f-lat" style="width:85%;background:linear-gradient(90deg,#ffcc00,rgba(255,204,0,0.4))"></div></div></div>
+  <div class="panel-title">SERVIDOR LOCAL</div>
+  <div style="font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--text-dim);padding:4px 0;word-break:break-all">API: <span id="server-url" style="color:var(--primary)">localhost</span></div>
+  <div class="panel-title">REGISTRO</div>
+  <div class="mini-log" id="log"><div class="log-line"><span class="log-dot">›</span><span>Iniciando...</span></div></div>
+</div>
+
+<div class="modal-overlay" id="setup-modal">
+  <div class="modal">
+    <h3>INICIALIZACIÓN</h3>
+    <p>Bienvenido a J.A.R.V.I.S Desktop. Cuéntame sobre ti.</p>
+    <label>¿CÓMO TE LLAMAS?</label><input type="text" id="setup-name" placeholder="Tu nombre..." maxlength="30"/>
+    <label>¿EN QUÉ TRABAJAS?</label><input type="text" id="setup-job" placeholder="Ej: Desarrollador, Chef..."/>
+    <label>¿QUÉ TE INTERESA?</label><input type="text" id="setup-interests" placeholder="Ej: IA, negocios..."/>
+    <label>OPENROUTER API KEY (para Gemma 4)</label><input type="text" id="setup-key" placeholder="sk-or-v1-... (opcional)"/>
+    <button class="modal-btn" onclick="saveSetup()">INICIAR J.A.R.V.I.S</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script>
+const SERVER = `http://127.0.0.1:${window.jarvis ? 3001 : location.port || 3000}`;
+let PYTHON = `http://127.0.0.1:8765`;
+let memory = { name:"", job:"", interests:"", sessions:0, facts:[], chatHistory:[] };
+let mode = 'general';
+let sessionHistory = [];
+let loading = false;
+let ttsEnabled = true;
+let synth = window.speechSynthesis;
+let recognition = null;
+let isListening = false;
+let jarvisVoice = null;
+let lastAIResponse = '';
+let pythonReady = false;
+let localWhisper = false;
+let localTTS = false;
+
+const modes = { general:{ name:'JARVIS', label:'MODO: GENERAL' }, analisis:{ name:'ANÁLISIS', label:'MODO: ANÁLISIS' }, creativo:{ name:'CREATIVO', label:'MODO: CREATIVO' }, codigo:{ name:'DEV MODE', label:'MODO: PROGRAMACIÓN' } };
+const modePrompts = { general:'Eres J.A.R.V.I.S., un asistente de IA altamente sofisticado. Inteligente, eficiente y levemente sarcástico. Hablas en español. Respuestas concisas. Cuando te pregunten, eres J.A.R.V.I.S., no Claude.', analisis:'Eres J.A.R.V.I.S. en modo análisis. Analizas con precisión. Hablas en español.', creativo:'Eres J.A.R.V.I.S. en modo creativo. Poético e innovador. Hablas en español.', codigo:'Eres J.A.R.V.I.S. en modo programación. Experto en todos los lenguajes. Hablas en español.' };
+
+function buildSystem() {
+  let s = modePrompts[mode] + '\nAhora mismo te ejecutas como aplicación de escritorio con Whisper (STT local) y Qwen3-TTS (voz local).';
+  if(memory.name) s += ' El usuario se llama '+memory.name+'.';
+  if(memory.job) s += ' Trabaja como: '+memory.job+'.';
+  if(memory.interests) s += ' Intereses: '+memory.interests+'.';
+  if(memory.facts.length) s += '\nAprendido:\n'+memory.facts.slice(-8).join('\n');
+  return s;
+}
+
+function loadVoices() { const v=synth.getVoices(); jarvisVoice=v.find(x=>x.lang==='es-MX')||v.find(x=>x.lang.startsWith('es'))||v[0]; }
+loadVoices(); if(synth.onvoiceschanged!==undefined) synth.onvoiceschanged=loadVoices;
+
+async function checkPythonBackend() {
+  try {
+    const r=await fetch(PYTHON+'/health'); const d=await r.json();
+    pythonReady=true; localWhisper=d.whisper_loaded; localTTS=d.tts_loaded;
+    document.getElementById('hw-whisper').textContent=localWhisper?'✅ Activo':'⏳ Cargando...';
+    document.getElementById('hw-tts').textContent=localTTS?'✅ Activo':'⏳ Cargando...';
+    document.getElementById('mic-status').textContent=localWhisper?'🎤 Whisper local':'🎤 Navegador';
+    addLog('Python: Whisper='+localWhisper+' TTS='+localTTS);
+  } catch(e) {
+    pythonReady=false; localWhisper=false; localTTS=false;
+    document.getElementById('hw-whisper').textContent='❌ No conectado';
+    document.getElementById('hw-tts').textContent='❌ No conectado';
+    document.getElementById('mic-status').textContent='🎤 Navegador (fallback)';
+  }
+}
+
+function speak(text) {
+  if(!ttsEnabled||!text) return; synth.cancel();
+  const clean=text.replace(/\*\*(.*?)\*\*/g,'$1').replace(/\*(.*?)\*/g,'$1').replace(/`(.*?)`/g,'$1').replace(/#{1,6}\s/g,'').replace(/\n/g,' ').substring(0,400);
+  const utt=new SpeechSynthesisUtterance(clean);
+  utt.voice=jarvisVoice; utt.rate=0.9; utt.pitch=0.85; utt.lang='es-MX';
+  utt.onstart=()=>document.getElementById('speak-wave').classList.add('active');
+  utt.onend=()=>document.getElementById('speak-wave').classList.remove('active');
+  synth.speak(utt);
+}
+
+async function localTTS(text) {
+  if(!pythonReady||!localTTS) { speak(text); return; }
+  try {
+    const r=await fetch(PYTHON+'/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:text.substring(0,300)})});
+    if(!r.ok) throw new Error('TTS failed');
+    const blob=await r.blob(); const url=URL.createObjectURL(blob);
+    const a=new Audio(url); document.getElementById('speak-wave').classList.add('active');
+    a.onended=()=>{ document.getElementById('speak-wave').classList.remove('active'); URL.revokeObjectURL(url); };
+    a.play();
+  } catch(e) { speak(text); }
+}
+
+function initRecognition() {
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR) return false;
+  recognition=new SR(); recognition.lang='es-MX'; recognition.continuous=false; recognition.interimResults=false;
+  recognition.onstart=()=>{ isListening=true; document.getElementById('mic-btn').classList.add('listening'); document.getElementById('mic-status').textContent='🔴 Escuchando...'; };
+  recognition.onresult=(e)=>{ const t=e.results[0][0].transcript; document.getElementById('input').value=t; autoResize(document.getElementById('input')); sendMessage(); };
+  recognition.onend=()=>{ isListening=false; document.getElementById('mic-btn').classList.remove('listening'); document.getElementById('mic-status').textContent=localWhisper?'🎤 Whisper local':'🎤 Micrófono'; };
+  return true;
+}
+
+function startListening() {
+  if(localWhisper) { startLocalWhisper(); return; }
+  if(isListening) { recognition.stop(); return; }
+  if(!recognition&&!initRecognition()) return; synth.cancel();
+  try{ recognition.start(); }catch(e){}
+}
+
+let mediaRecorder=null; let audioChunks=[];
+
+async function startLocalWhisper() {
+  try {
+    const stream=await navigator.mediaDevices.getUserMedia({audio:{sampleRate:16000,channelCount:1}});
+    mediaRecorder=new MediaRecorder(stream); audioChunks=[];
+    mediaRecorder.ondataavailable=e=>audioChunks.push(e.data);
+    mediaRecorder.onstop=async()=>{
+      const blob=new Blob(audioChunks,{type:'audio/wav'});
+      const form=new FormData(); form.append('file',blob,'audio.wav'); form.append('language','es');
+      document.getElementById('mic-status').textContent='🔍 Transcribiendo...';
+      try {
+        const r=await fetch(PYTHON+'/stt',{method:'POST',body:form});
+        const d=await r.json();
+        if(d.text){ document.getElementById('input').value=d.text; autoResize(document.getElementById('input')); sendMessage(); addLog('Whisper: OK'); }
+        else document.getElementById('mic-status').textContent='❌ Sin texto';
+      } catch(e) { document.getElementById('mic-status').textContent='❌ Error Whisper'; }
+      stream.getTracks().forEach(t=>t.stop());
+    };
+    document.getElementById('mic-btn').classList.add('listening');
+    document.getElementById('mic-status').textContent='🔴 Grabando...';
+    mediaRecorder.start();
+    setTimeout(()=>{ if(mediaRecorder.state==='recording') mediaRecorder.stop(); },5000);
+    mediaRecorder.onstart=()=>setTimeout(()=>mediaRecorder.stop(),4000);
+  } catch(e) { document.getElementById('mic-status').textContent='❌ Error micrófono'; }
+}
+
+function rmvWelcome(){ const w=document.getElementById('welcome'); if(w) w.style.display='none'; }
+function fmt(t){ return t.replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>').replace(/\*(.*?)\*/g,'<em>$1</em>').replace(/`(.*?)`/g,'<code style="font-family:Share Tech Mono,monospace;background:rgba(0,212,255,0.1);padding:1px 4px;border-radius:3px;font-size:12px">$1</code>').replace(/\n/g,'<br>'); }
+
+function addMessage(role,text,imgUrl){
+  rmvWelcome(); const msgs=document.getElementById('messages');
+  const div=document.createElement('div'); div.className='msg '+role;
+  let imgHTML=imgUrl?'<img class="msg-img" src="'+imgUrl+'" onclick="window.open(\''+imgUrl+'\')"/>':'';
+  div.innerHTML='<div class="avatar '+role+'">'+(role==='ai'?'AI':'USR')+'</div><div class="msg-inner"><div class="msg-label">'+(role==='ai'?'J.A.R.V.I.S':'TÚ')+'</div><div class="bubble '+role+'">'+fmt(text)+imgHTML+'</div></div>';
+  msgs.appendChild(div); msgs.scrollTop=msgs.scrollHeight;
+}
+
+function showTyping(){
+  rmvWelcome(); if(document.getElementById('typing')) return;
+  const msgs=document.getElementById('messages');
+  const div=document.createElement('div'); div.className='msg ai'; div.id='typing';
+  div.innerHTML='<div class="avatar ai">AI</div><div class="msg-inner"><div class="msg-label">J.A.R.V.I.S</div><div class="bubble ai"><div class="typing"><span></span><span></span><span></span></div></div></div>';
+  msgs.appendChild(div); msgs.scrollTop=msgs.scrollHeight;
+}
+function removeTyping(){ const el=document.getElementById('typing'); if(el) el.remove(); }
+
+async function sendMessage() {
+  const inp=document.getElementById('input'); const text=inp.value.trim();
+  if(!text||loading) return; inp.value=''; inp.style.height='auto';
+  loading=true; document.getElementById('send-btn').disabled=true; synth.cancel(); addMessage('user',text);
+  sessionHistory.push({role:'user',content:text}); addLog('Procesando...'); showTyping();
+  try{
+    const res=await fetch(SERVER+'/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({system:buildSystem(),messages:sessionHistory,max_tokens:1000})});
+    const data=await res.json(); removeTyping(); const reply=data.content?.[0]?.text;
+    if(!reply) throw new Error('Sin respuesta');
+    lastAIResponse=reply; sessionHistory.push({role:'assistant',content:reply});
+    const fact=extractFacts(text);
+    if(fact) memory.facts=[...memory.facts,fact].slice(-20);
+    fetch(SERVER+'/memory/fact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fact})});
+    if(fact) updateUI(); addMessage('ai',reply); addLog('Respuesta recibida');
+    localTTS(reply);
+    const lower=text.toLowerCase();
+    if(/(imagen|dibuja|dibujo|ilustra|crea\s*una\s*imagen)/i.test(lower)) generateImage(text);
+  }catch(err){ removeTyping(); addMessage('ai','Error: '+err.message); addLog('Error'); }
+  loading=false; document.getElementById('send-btn').disabled=false;
+}
+
+function send(t){ document.getElementById('input').value=t; sendMessage(); }
+function extractFacts(msg) {
+  const l=msg.toLowerCase();
+  if(l.includes('me llamo')||l.includes('mi nombre es')){ const m=msg.match(/(?:me llamo|mi nombre es)\s+(\w+)/i); if(m) return 'Usuario se llama '+m[1]; }
+  if(l.includes('trabajo en')||l.includes('trabajo como')) return 'Trabajo: '+msg.substring(0,60);
+  if(l.includes('me gusta')||l.includes('me interesa')) return 'Interés: '+msg.substring(0,60);
+  return null;
+}
+function clearChat(){ sessionHistory=[]; document.getElementById('messages').innerHTML=''; document.getElementById('welcome').style.display='flex'; synth.cancel(); addLog('Sesión reiniciada'); }
+function handleKey(e){ if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage();} }
+function autoResize(el){ el.style.height='auto'; el.style.height=Math.min(el.scrollHeight,90)+'px'; }
+
+async function detectIP() {
+  addLog('Detectando IP...');
+  try{ const r=await fetch('https://ipapi.co/json/'); const d=await r.json(); addMessage('ai','**IP:** `'+(d.ip||'—')+'`\n**Ubicación:** '+[d.city,d.region,d.country_name].filter(Boolean).join(', ')); }catch(e){ addMessage('ai','No se pudo detectar IP.'); }
+}
+
+function setMode(m,btn){ mode=m; toggleSidebar(false); document.querySelectorAll('.sys-btn').forEach(b=>b.classList.remove('active')); if(btn) btn.classList.add('active'); document.getElementById('mode-label').textContent=modes[m].label; addLog('Modo: '+modes[m].name); }
+function updateUI() {
+  document.getElementById('mem-name').textContent=memory.name||'—';
+  document.getElementById('mem-sessions').textContent=memory.sessions;
+  document.getElementById('mem-facts').textContent=memory.facts.length;
+  if(memory.name){ document.getElementById('welcome-title').textContent='HOLA, '+memory.name.toUpperCase(); document.getElementById('welcome-msg').textContent='Sesión #'+memory.sessions+'. ¿En qué puedo asistirte?'; }
+}
+
+async function loadMemory() {
+  try{
+    const res=await fetch(SERVER+'/memory'); const data=await res.json();
+    memory={...memory,...data}; memory.sessions++;
+    await fetch(SERVER+'/memory',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessions:memory.sessions})});
+    updateUI();
+    if(!memory.name){ document.getElementById('setup-modal').classList.add('open'); }
+    else{ addLog('Bienvenido, '+memory.name); setTimeout(()=>localTTS('Bienvenido de nuevo '+memory.name+'. Sesión '+memory.sessions+' iniciada.'),800); }
+  }catch(e){ document.getElementById('setup-modal').classList.add('open'); document.getElementById('welcome-msg').textContent='Sistemas en línea.'; }
+}
+
+async function saveSetup() {
+  const name=document.getElementById('setup-name').value.trim(); if(!name){ alert('Ingresa tu nombre'); return; }
+  const job=document.getElementById('setup-job').value.trim(); const interests=document.getElementById('setup-interests').value.trim();
+  const key=document.getElementById('setup-key').value.trim();
+  memory.name=name; memory.job=job; memory.interests=interests;
+  if(key) localStorage.setItem('jarvis_api_key',key);
+  await fetch(SERVER+'/memory',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,job,interests})});
+  document.getElementById('setup-modal').classList.remove('open'); updateUI(); addLog('Perfil: '+name);
+  setTimeout(()=>localTTS('Perfecto '+name+'. Soy J.A.R.V.I.S., tu asistente personal.'),500);
+}
+
+async function clearMemory() {
+  if(confirm('¿Borrar toda la memoria?')){
+    await fetch(SERVER+'/memory',{method:'DELETE'});
+    memory={name:"",job:"",interests:"",sessions:0,facts:[],chatHistory:[]}; updateUI(); document.getElementById('setup-modal').classList.add('open');
+  }
+}
+
+async function generateImage(userPrompt) {
+  addLog('Generando imagen...'); addMessage('user','Generar imagen: "'+userPrompt+'"');
+  const encoded=encodeURIComponent(userPrompt+', high quality, detailed'); const seed=Math.floor(Math.random()*99999);
+  const imgUrl='https://image.pollinations.ai/prompt/'+encoded+'?width=768&height=512&seed='+seed+'&nologo=true';
+  addMessage('ai','**Imagen:** '+userPrompt+'<br><img class="msg-img" src="'+imgUrl+'"/>');
+  addLog('Imagen generada');
+}
+
+function promptGenerateImage(){ const p=prompt('¿Qué imagen quieres generar?','Plato gourmet presentación artística'); if(p) generateImage(p); }
+function promptGeneratePDF(){ const t=prompt('¿Sobre qué tema?',lastAIResponse||'Informe'); if(t) generatePDF(lastAIResponse||t); }
+function promptGenerateWord(){ const t=prompt('¿Contenido?',lastAIResponse||'Documento'); if(t) generateWord(lastAIResponse||t); }
+function promptGenerateExcel(){ const t=prompt('¿Datos?',lastAIResponse||'Reporte'); if(t) generateExcel(lastAIResponse||t); }
+
+function generatePDF(content) {
+  try{ if(!window.jspdf) throw new Error('no jsPDF'); const {jsPDF}=window.jspdf; const doc=new jsPDF(); doc.setFillColor(2,11,18); doc.rect(0,0,210,297,'F'); doc.setDrawColor(0,212,255); doc.setLineWidth(0.5); doc.rect(10,10,190,277); doc.setTextColor(0,212,255); doc.setFontSize(20); doc.setFont('helvetica','bold'); doc.text('J.A.R.V.I.S — INFORME',105,28,{align:'center'}); doc.setFontSize(9); doc.setTextColor(150,200,220); doc.text(new Date().toLocaleString('es-MX'),105,36,{align:'center'}); doc.setDrawColor(0,212,255); doc.line(20,40,190,40); doc.setTextColor(200,230,244); doc.setFontSize(12); doc.setFont('helvetica','normal'); doc.text(doc.splitTextToSize(content.replace(/\*\*/g,'').replace(/\*/g,''),165),22,52); doc.setFontSize(8); doc.setTextColor(0,212,255); doc.text('Generado por J.A.R.V.I.S',105,288,{align:'center'}); const a=document.createElement('a'); a.href=URL.createObjectURL(doc.output('blob')); a.download='jarvis-informe.pdf'; a.click(); addMessage('ai','📄 PDF generado.'); showToast('PDF listo');
+  }catch(e){ addMessage('ai','Error PDF: '+e.message); }
+}
+async function generateWord(content) {
+  try{ if(!window.docx) throw new Error('no docx'); const {Document,Packer,Paragraph,TextRun,HeadingLevel}=window.docx; const pars=content.split('\n').filter(l=>l.trim()).map(l=>new Paragraph({children:[new TextRun({text:l.replace(/\*\*/g,'').replace(/\*/g,''),size:24})]})); const doc=new Document({sections:[{children:[new Paragraph({text:'J.A.R.V.I.S',heading:HeadingLevel.HEADING_1}),new Paragraph({text:new Date().toLocaleString('es-MX')}),new Paragraph({text:''}),...pars]}]}); const a=document.createElement('a'); a.href=URL.createObjectURL(await Packer.toBlob(doc)); a.download='jarvis-documento.docx'; a.click(); showToast('Word listo');
+  }catch(e){ addMessage('ai','Error Word: '+e.message); }
+}
+function generateExcel(content) {
+  try{ const wb=XLSX.utils.book_new(); const lines=content.split('\n').filter(l=>l.trim()); const data=lines.map(l=>l.split('|').map(c=>c.trim())); const ws=XLSX.utils.aoa_to_sheet(data.length?data:[['Datos'],[content.substring(0,100)]]); XLSX.utils.book_append_sheet(wb,ws,'JARVIS'); const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/octet-stream'})); a.download='jarvis-datos.xlsx'; a.click(); addMessage('ai','📊 Excel generado.'); showToast('Excel listo');
+  }catch(e){ addMessage('ai','Error Excel: '+e.message); }
+}
+
+async function handleFileUpload(event) {
+  const file=event.target.files[0]; if(!file) return; event.target.value='';
+  addLog('Leyendo: '+file.name); addMessage('user','Archivo: **'+file.name+'** ('+(file.size/1024).toFixed(1)+' KB)'); showTyping();
+  try{ const ext=file.name.split('.').pop().toLowerCase();
+    if(['jpg','jpeg','png','gif','webp'].includes(ext)){ removeTyping(); addMessage('ai','Imagen cargada: **'+file.name+'**',URL.createObjectURL(file)); return; }
+    if(ext==='txt'||ext==='csv'){ const txt=await file.text(); removeTyping(); addMessage('ai','Archivo: **'+file.name+'**\n\n'+txt.substring(0,300)+'...'); return; }
+    removeTyping(); addMessage('ai','Formato: '+ext+' (solo vista previa)');
+  }catch(e){ removeTyping(); addMessage('ai','Error: '+e.message); }
+}
+
+function toggleSidebar(open){ document.getElementById('sidebar').classList.toggle('open',open); document.getElementById('sidebarOverlay').classList.toggle('open',open); }
+function toggleDiag(open){ document.getElementById('diagPanel').classList.toggle('open',open); document.getElementById('diagOverlay').classList.toggle('open',open); }
+document.getElementById('menuBtn').onclick=()=>toggleSidebar(true);
+document.getElementById('sidebarClose').onclick=()=>toggleSidebar(false);
+document.getElementById('sidebarOverlay').onclick=()=>toggleSidebar(false);
+document.getElementById('diagBtn').onclick=()=>toggleDiag(true);
+document.getElementById('diagClose').onclick=()=>toggleDiag(false);
+document.getElementById('diagOverlay').onclick=()=>toggleDiag(false);
+
+function addLog(t) {
+  const log=document.getElementById('log');
+  const el=document.createElement('div'); el.className='log-line';
+  el.innerHTML='<span class="log-dot">›</span><span>'+t+'</span>';
+  log.appendChild(el);
+  while(log.children.length>6) log.removeChild(log.firstChild);
+}
+
+function showToast(m){ const t=document.getElementById('toast'); t.textContent=m; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2500); }
+
+setInterval(()=>{ document.getElementById('clock').textContent=new Date().toLocaleTimeString('es-ES',{hour12:false}); },1000);
+setInterval(()=>{
+  const n=94+Math.random()*6,m=58+Math.random()*22,l=8+Math.random()*14;
+  document.getElementById('s-neural').textContent=n.toFixed(0)+'%'; document.getElementById('f-neural').style.width=n+'%';
+  document.getElementById('s-mem').textContent=m.toFixed(0)+'%'; document.getElementById('f-mem').style.width=m+'%';
+  document.getElementById('s-lat').textContent=l.toFixed(0)+'ms'; document.getElementById('f-lat').style.width=(100-l*3)+'%';
+},3000);
+
+async function init() {
+  document.getElementById('server-url').textContent=SERVER;
+  await checkPythonBackend();
+  loadMemory();
+  document.getElementById('input').focus();
+  addLog( pythonReady ? 'Backend local conectado' : 'Backend local no disponible, usando navegador');
+}
+init();
+</script>
+</body>
+</html>
